@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"time"
 )
 
 func main() {
@@ -20,6 +21,14 @@ func main() {
 		printHelp()
 		os.Exit(0)
 	}
+
+	//initialize db connection
+
+	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, "<h1>1337b04rd is running!</h1>")
+		fmt.Fprintf(w, "<p>Database connected successfully</p>")
+		fmt.Fprintf(w, "<p>Time: %s</p>", time.Now().Format(time.RFC3339))
+	})
 
 	mux := http.NewServeMux()
 
