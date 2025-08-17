@@ -5,7 +5,7 @@
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Users/Sessions table
-CREATE TABLE IF NOT EXISTS user_sessions (
+CREATE TABLE IF NOT EXISTS sessions (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     session_id VARCHAR(255) UNIQUE NOT NULL,
     avatar_url VARCHAR(500) NOT NULL,
@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS posts (
     title VARCHAR(500) NOT NULL,
     content TEXT NOT NULL,
     image_url VARCHAR(1000), -- S3 URL for uploaded images
-    user_session_id UUID NOT NULL REFERENCES user_sessions(id) ON DELETE CASCADE,
+    user_session_id UUID NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
     avatar_url VARCHAR(500) NOT NULL, -- Denormalized for performance
     username VARCHAR(255) NOT NULL, -- Denormalized username (custom or character name)
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS comments (
     post_id VARCHAR(255) NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
     parent_comment_id VARCHAR(255) REFERENCES comments(id) ON DELETE CASCADE, -- NULL if reply to post
     content TEXT NOT NULL,
-    user_session_id UUID NOT NULL REFERENCES user_sessions(id) ON DELETE CASCADE,
+    user_session_id UUID NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
     avatar_url VARCHAR(500) NOT NULL, -- Denormalized for performance
     username VARCHAR(255) NOT NULL, -- Denormalized username
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
@@ -51,8 +51,8 @@ CREATE INDEX IF NOT EXISTS idx_posts_last_comment ON posts(last_comment_at);
 CREATE INDEX IF NOT EXISTS idx_comments_post_id ON comments(post_id);
 CREATE INDEX IF NOT EXISTS idx_comments_parent ON comments(parent_comment_id);
 CREATE INDEX IF NOT EXISTS idx_comments_created_at ON comments(created_at);
-CREATE INDEX IF NOT EXISTS idx_sessions_session_id ON user_sessions(session_id);
-CREATE INDEX IF NOT EXISTS idx_sessions_expires ON user_sessions(expires_at);
+CREATE INDEX IF NOT EXISTS idx_sessions_session_id ON sessions(session_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
 
 -- Create a function to update last_comment_at when comments are added
 CREATE OR REPLACE FUNCTION update_post_last_comment()
@@ -76,7 +76,7 @@ CREATE TRIGGER trigger_update_post_last_comment
 -- You can remove this in production
 
 -- Sample session
-INSERT INTO user_sessions (session_id, avatar_url, character_name, character_id, expires_at) 
+INSERT INTO sessions (session_id, avatar_url, character_name, character_id, expires_at) 
 VALUES ('dev-session-123', 'https://rickandmortyapi.com/api/character/avatar/1.jpeg', 'Rick Sanchez', 1, CURRENT_TIMESTAMP + INTERVAL '7 days')
 ON CONFLICT (session_id) DO NOTHING;
 
@@ -90,7 +90,7 @@ SELECT
     s.avatar_url,
     COALESCE(s.custom_username, s.character_name),
     CURRENT_TIMESTAMP
-FROM user_sessions s 
+FROM sessions s 
 WHERE s.session_id = 'dev-session-123'
 ON CONFLICT (id) DO NOTHING;
 
@@ -103,6 +103,6 @@ SELECT
     s.id,
     s.avatar_url,
     COALESCE(s.custom_username, s.character_name)
-FROM user_sessions s 
+FROM sessions s 
 WHERE s.session_id = 'dev-session-123'
 ON CONFLICT (id) DO NOTHING;

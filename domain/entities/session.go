@@ -1,6 +1,7 @@
-package entity
+package entities
 
 import (
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -16,4 +17,12 @@ type Session struct {
 	CreatedAt      time.Time `json:"created_at" db:"created_at"`
 	ExpiresAt      time.Time `json:"expires_at" db:"expires_at"`
 	LastAccessed   time.Time `json:"last_accessed" db:"last_accessed"`
+}
+
+func (s *Session) Validate() error {
+	if s.SessionID == "" {
+		return errors.New("session ID required")
+	}
+	// Add more (e.g., avatar not empty)
+	return nil
 }

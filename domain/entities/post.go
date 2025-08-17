@@ -1,6 +1,8 @@
-package entity
+package entities
 
 import (
+	"errors"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -18,4 +20,23 @@ type Post struct {
 	LastCommentAt *time.Time `json:"last_comment_at,omitempty" db:"last_comment_at"` // Pointer для NULL
 	IsArchived    bool       `json:"is_archived" db:"is_archived"`
 	ArchivedAt    *time.Time `json:"archived_at,omitempty" db:"archived_at"` // Pointer для NULL
+}
+
+func (p *Post) Validate() error {
+	if strings.TrimSpace(p.Title) == "" {
+		return errors.New("post title is required")
+	}
+	if strings.TrimSpace(p.Content) == "" {
+		return errors.New("post content is required")
+	}
+	if p.UserSessionID == uuid.Nil {
+		return errors.New("user session ID is required")
+	}
+	if strings.TrimSpace(p.AvatarURL) == "" {
+		return errors.New("avatar URL is required")
+	}
+	if strings.TrimSpace(p.Username) == "" {
+		return errors.New("username is required")
+	}
+	return nil
 }

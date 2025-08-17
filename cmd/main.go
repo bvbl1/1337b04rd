@@ -1,12 +1,12 @@
 package main
 
 import (
+	httpServer "1337b04rd/adapters/primary/http"
+	"1337b04rd/adapters/secondary/postgres"
 	"flag"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"os"
-	"time"
 )
 
 func main() {
@@ -22,18 +22,14 @@ func main() {
 		os.Exit(0)
 	}
 
-	//initialize db connection
+	db, err := postgres.ConnectToDb()
+	if err != nil {
+		slog.Error("could not connect to db", slog.Any("error", err))
+		os.Exit(1)
+	}
 
-	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprintf(w, "<h1>1337b04rd is running!</h1>")
-		fmt.Fprintf(w, "<p>Database connected successfully</p>")
-		fmt.Fprintf(w, "<p>Time: %s</p>", time.Now().Format(time.RFC3339))
-	})
-
-	mux := http.NewServeMux()
-
-	slog.Info("Server is running on port", slog.Int("port", *port))
-	if err := http.ListenAndServe(":"+fmt.Sprint(*port), mux); err != nil {
+	server := httpServer.NewServer(db, *port)
+	if err := server.Start(); err != nil {
 		slog.Error("Failed to start server", "error", err)
 		os.Exit(1)
 	}
