@@ -5,6 +5,7 @@ import (
 	"1337b04rd/ports/repositories"
 	"context"
 	"database/sql"
+	"log/slog"
 
 	_ "github.com/lib/pq"
 )
@@ -18,11 +19,20 @@ func NewPostgresPostRepository(db *sql.DB) repositories.PostRepository {
 }
 
 func (r *PostgresPostRepository) Create(ctx context.Context, post *entities.Post) error {
-	_, err := r.db.Exec(
-		"INSERT INTO posts (id, title, content, image_url, user_session_id, avatar_url, username, created_at, last_comment_at, is_archived, archived_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
-		post.ID, post.Title, post.Content, post.ImageURL, post.UserSessionID, post.AvatarURL, post.Username, post.CreatedAt, post.LastCommentAt, post.IsArchived, post.ArchivedAt,
-	)
-	return err
+	query := `
+		INSERT INTO posts (id, title, content, image_url, user_session_id, avatar_url, username, created_at, last_comment_at, is_archived, archived_at) 
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		`
+	_, err := r.db.ExecContext(ctx, query,
+		post.ID, post.Title, post.Content, post.ImageURL, post.UserSessionID,
+		post.AvatarURL, post.Username, post.CreatedAt, post.LastCommentAt,
+		post.IsArchived, post.ArchivedAt)
+	if err != nil {
+		slog.Error("Failed to insert post into posts table", "error", err, "postID", post.ID)
+		return err
+	}
+	slog.Info("Post saved to DB", "post_id", post.ID, "user_session_id", post.UserSessionID)
+	return nil
 }
 
 func (r *PostgresPostRepository) GetById(ctx context.Context, id string) (*entities.Post, error) {
@@ -37,21 +47,35 @@ func (r *PostgresPostRepository) GetById(ctx context.Context, id string) (*entit
 }
 
 func (r *PostgresPostRepository) List(ctx context.Context) ([]*entities.Post, error) {
-	rows, err := r.db.Query("SELECT id, title, content, created_at FROM posts")
+	query := `
+		SELECT id, title, content, image_url, user_session_id, avatar_url, username, created_at, last_comment_at, is_archived, archived_at
+		FROM posts WHERE is_archived = FALSE
+		ORDER BY created_at DESC
+	`
+	rows, err := r.db.QueryContext(ctx, query)
 	if err != nil {
+		slog.Error("Failed to query posts", "error", err)
 		return nil, err
 	}
 	defer rows.Close()
 
 	var posts []*entities.Post
 	for rows.Next() {
-		var p entities.Post
-		if err := rows.Scan(&p.ID, &p.Title, &p.Content, &p.CreatedAt); err != nil {
+		post := &entities.Post{}
+		err := rows.Scan(&post.ID, &post.Title, &post.Content, &post.ImageURL, &post.UserSessionID,
+			&post.AvatarURL, &post.Username, &post.CreatedAt, &post.LastCommentAt,
+			&post.IsArchived, &post.ArchivedAt)
+		if err != nil {
+			slog.Error("Failed to scan post", "error", err)
 			return nil, err
 		}
-		posts = append(posts, &p)
+		posts = append(posts, post)
 	}
-
+	if err := rows.Err(); err != nil {
+		slog.Error("Error iterating posts", "error", err)
+		return nil, err
+	}
+	slog.Info("Fetched posts", "count", len(posts))
 	return posts, nil
 }
 

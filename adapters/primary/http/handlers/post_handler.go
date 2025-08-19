@@ -4,6 +4,8 @@ import (
 	"1337b04rd/domain/entities"
 	service "1337b04rd/domain/services"
 	"encoding/json"
+	"fmt"
+	"html/template"
 	"log/slog"
 	"net/http"
 	"time"
@@ -13,10 +15,15 @@ import (
 
 type PostHandler struct {
 	postService *service.PostService
+	tmpl        *template.Template
 }
 
 func NewPostHandler(postService *service.PostService) *PostHandler {
-	return &PostHandler{postService: postService}
+	tmpl := template.Must(template.ParseFiles("web/catalog.html"))
+	return &PostHandler{
+		postService: postService,
+		tmpl:        tmpl,
+	}
 }
 
 type createPostRequest struct {
@@ -67,6 +74,32 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (h *PostHandler) Catalog(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		slog.Error("Invalid method", "method", r.Method)
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	posts, err := h.postService.List(r.Context())
+	if err != nil {
+		slog.Error("Failed to fetch posts", "error", err)
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	data := struct {
+		Posts []*entities.Post
+	}{Posts: posts}
+	slog.Info("Rendering catalog", "post_count", len(posts), "posts", fmt.Sprintf("%+v", posts))
+
+	if err := h.tmpl.ExecuteTemplate(w, "catalog.html", data); err != nil {
+		slog.Error("Failed to render catalog template", "error", err)
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+	}
+}
+
+// util method
 func getUsername(s *entities.Session) string {
 	if s.CustomUsername != nil {
 		return *s.CustomUsername

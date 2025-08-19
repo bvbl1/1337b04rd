@@ -40,6 +40,8 @@ func (s *Server) setupRoutes(db *sql.DB) {
 	// Setup routes
 	s.mux.HandleFunc("/post", postHandler.CreatePost)
 	s.mux.HandleFunc("/health", s.healthHandler)
+	s.mux.HandleFunc("/catalog", postHandler.Catalog)
+	s.mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("web"))))
 }
 
 func (s *Server) handler() http.Handler {
