@@ -4,6 +4,7 @@ import (
 	"1337b04rd/adapters/primary/http/handlers"
 	"1337b04rd/adapters/primary/http/middleware"
 	"1337b04rd/adapters/secondary/postgres"
+	rickandmorty "1337b04rd/adapters/secondary/rickmorty"
 	service "1337b04rd/domain/services"
 	"database/sql"
 	"fmt"
@@ -23,8 +24,9 @@ func NewServer(db *sql.DB, port int) *Server {
 		port: port,
 	}
 
+	rickClient := rickandmorty.NewRickAndMortyClient()
 	sessionRepo := postgres.NewPostgresSessionRepository(db)
-	sessionService := service.NewSessionService(sessionRepo)
+	sessionService := service.NewSessionService(sessionRepo, rickClient)
 	server.sessionService = sessionService
 
 	server.setupRoutes(db)

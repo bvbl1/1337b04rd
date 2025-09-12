@@ -1,6 +1,7 @@
 package services
 
 import (
+	rickandmorty "1337b04rd/adapters/secondary/rickmorty"
 	"1337b04rd/domain/entities"
 	"1337b04rd/ports/repositories"
 	"context"
@@ -14,11 +15,15 @@ import (
 )
 
 type SessionService struct {
-	repo repositories.SessionRepository
+	repo       repositories.SessionRepository
+	rickClient *rickandmorty.RickAndMortyClient
 }
 
-func NewSessionService(repo repositories.SessionRepository) *SessionService {
-	return &SessionService{repo: repo}
+func NewSessionService(repo repositories.SessionRepository, rickClient *rickandmorty.RickAndMortyClient) *SessionService {
+	return &SessionService{
+		repo:       repo,
+		rickClient: rickClient,
+	}
 }
 
 // CreateSession creates a new session, fetches avatar from Rick&Morty (stub for now), and saves it.
@@ -33,16 +38,18 @@ func (s *SessionService) CreateSession(ctx context.Context) (*entities.Session, 
 	// For debugging, optionally use fixed ID to match DB:
 	// sessionID := "dev-session-123"
 
-	avatarURL := "https://rickandmortyapi.com/api/character/avatar/1.jpeg"
-	characterName := "Rick Sanchez"
-	characterID := 1
+	character, err := s.rickClient.GetRandomCharacter(ctx)
+	if err != nil {
+		slog.Error("Failed to fetch random character", "error", err)
+		return nil, err
+	}
 
 	session := &entities.Session{
 		ID:            uuid.New(),
 		SessionID:     sessionID,
-		AvatarURL:     avatarURL,
-		CharacterName: characterName,
-		CharacterID:   characterID,
+		AvatarURL:     character.ImageURL,
+		CharacterName: character.Name,
+		CharacterID:   character.ID,
 		CreatedAt:     time.Now(),
 		ExpiresAt:     time.Now().Add(7 * 24 * time.Hour),
 		LastAccessed:  time.Now(),
